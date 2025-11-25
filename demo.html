@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Network Anomaly Detection - DEMO MODE</title>
+    <link rel="stylesheet" href="static/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-content">
+                <h1 class="title">
+                    <span class="icon">🛡️</span>
+                    Network Anomaly Detection System
+                </h1>
+                <p class="subtitle">DEMO MODE - Simulated Attack Detection</p>
+            </div>
+            <div class="header-controls">
+                <button id="startBtn" class="btn btn-primary" onclick="startDemo()">
+                    <span class="btn-icon">▶</span> Start Demo
+                </button>
+                <button id="stopBtn" class="btn btn-danger" onclick="stopDemo()" disabled>
+                    <span class="btn-icon">⏸</span> Stop Demo
+                </button>
+                <div class="status-indicator" id="statusIndicator">
+                    <span class="status-dot"></span>
+                    <span class="status-text">Demo Ready</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Dashboard Grid -->
+        <div class="dashboard-grid">
+            <!-- Statistics Cards -->
+            <div class="stats-row">
+                <div class="stat-card">
+                    <div class="stat-icon">📊</div>
+                    <div class="stat-content">
+                        <div class="stat-label">Total Packets</div>
+                        <div class="stat-value" id="totalPackets">0</div>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-icon">⚡</div>
+                    <div class="stat-content">
+                        <div class="stat-label">Packets/Second</div>
+                        <div class="stat-value" id="packetsPerSec">0</div>
+                    </div>
+                </div>
+
+                <div class="stat-card anomaly">
+                    <div class="stat-icon">⚠️</div>
+                    <div class="stat-content">
+                        <div class="stat-label">Anomalies Detected</div>
+                        <div class="stat-value" id="anomaliesDetected">0</div>
+                    </div>
+                </div>
+
+                <div class="stat-card alert">
+                    <div class="stat-icon">🚨</div>
+                    <div class="stat-content">
+                        <div class="stat-label">Active Alerts</div>
+                        <div class="stat-value" id="alertsCount">0</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Charts Row -->
+            <div class="charts-row">
+                <div class="chart-card">
+                    <h3 class="card-title">Packet Rate Over Time</h3>
+                    <canvas id="packetRateChart"></canvas>
+                </div>
+
+                <div class="chart-card">
+                    <h3 class="card-title">Anomaly Rate</h3>
+                    <canvas id="anomalyRateChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Alerts Section -->
+            <div class="alerts-section">
+                <div class="section-header">
+                    <h3 class="section-title">
+                        <span class="icon">🔔</span> Recent Alerts
+                    </h3>
+                </div>
+                <div class="alerts-container" id="alertsContainer">
+                    <div class="no-alerts">Click "Start Demo" to begin simulation</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let isRunning = false;
+        let demoInterval = null;
+        let packetCount = 0;
+        let anomalyCount = 0;
+        let alertCount = 0;
+        let packetRateChart, anomalyRateChart;
+        let chartData = { timestamps: [], packetRates: [], anomalyRates: [] };
+
+        // Initialize charts
+        function initCharts() {
+            const chartConfig = {
+                type: 'line',
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: { duration: 500 },
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { display: false },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                            ticks: { color: 'rgba(255, 255, 255, 0.7)' }
+                        }
+                    }
+                }
+            };
+
+            packetRateChart = new Chart(document.getElementById('packetRateChart'), {
+                ...chartConfig,
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Packets/Second',
+                        data: [],
+                        borderColor: 'rgb(99, 102, 241)',
+                        backgroundColor: 'rgba(99, 102, 241, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.4
+                    }]
+                }
+            });
+
+            anomalyRateChart = new Chart(document.getElementById('anomalyRateChart'), {
+                ...chartConfig,
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Anomaly Rate',
+                        data: [],
+                        borderColor: 'rgb(239, 68, 68)',
+                        backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.4
+                    }]
+                }
+            });
+        }
+
+        function startDemo() {
+            isRunning = true;
+            document.getElementById('startBtn').disabled = true;
+            document.getElementById('stopBtn').disabled = false;
+            updateStatus('Running Demo', true);
+
+            // Reset
+            packetCount = 0;
+            anomalyCount = 0;
+            alertCount = 0;
+
+            // Run simulation
+            demoInterval = setInterval(simulateTraffic, 1000);
+        }
+
+        function stopDemo() {
+            isRunning = false;
+            clearInterval(demoInterval);
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('stopBtn').disabled = true;
+            updateStatus('Demo Stopped', false);
+        }
+
+        function simulateTraffic() {
+            const phase = Math.floor(packetCount / 100) % 4;
+            let packetsThisSecond = 0;
+            let anomalyRate = 0;
+
+            if (phase === 0) {
+                // Normal traffic
+                packetsThisSecond = Math.floor(Math.random() * 20) + 10;
+                packetCount += packetsThisSecond;
+                anomalyRate = 0;
+            } else if (phase === 1) {
+                // Port scan attack
+                packetsThisSecond = Math.floor(Math.random() * 30) + 50;
+                packetCount += packetsThisSecond;
+                anomalyCount += Math.floor(packetsThisSecond * 0.8);
+                anomalyRate = 80;
+                addAlert('PORT SCANNING', 'CRITICAL', '192.168.1.200', '192.168.1.10', 'TCP', 'Multiple port access detected (80 unique ports)');
+            } else if (phase === 2) {
+                // DNS tunneling
+                packetsThisSecond = Math.floor(Math.random() * 25) + 40;
+                packetCount += packetsThisSecond;
+                anomalyCount += Math.floor(packetsThisSecond * 0.7);
+                anomalyRate = 70;
+                addAlert('DNS TUNNELING', 'HIGH', '192.168.1.45', '8.8.8.8', 'DNS', 'High-entropy domain names detected');
+            } else {
+                // Suspicious ports
+                packetsThisSecond = Math.floor(Math.random() * 15) + 30;
+                packetCount += packetsThisSecond;
+                anomalyCount += Math.floor(packetsThisSecond * 0.6);
+                anomalyRate = 60;
+                addAlert('SUSPICIOUS PORT', 'MEDIUM', '192.168.1.33', '10.0.1.100', 'TCP', 'Traffic to port 4444 detected');
+            }
+
+            // Update metrics
+            document.getElementById('totalPackets').textContent = packetCount.toLocaleString();
+            document.getElementById('packetsPerSec').textContent = packetsThisSecond;
+            document.getElementById('anomaliesDetected').textContent = anomalyCount.toLocaleString();
+            document.getElementById('alertsCount').textContent = alertCount;
+
+            // Update charts
+            const timestamp = new Date().toLocaleTimeString();
+            chartData.timestamps.push(timestamp);
+            chartData.packetRates.push(packetsThisSecond);
+            chartData.anomalyRates.push(anomalyRate);
+
+            if (chartData.timestamps.length > 30) {
+                chartData.timestamps.shift();
+                chartData.packetRates.shift();
+                chartData.anomalyRates.shift();
+            }
+
+            packetRateChart.data.labels = chartData.timestamps;
+            packetRateChart.data.datasets[0].data = chartData.packetRates;
+            packetRateChart.update('none');
+
+            anomalyRateChart.data.labels = chartData.timestamps;
+            anomalyRateChart.data.datasets[0].data = chartData.anomalyRates;
+            anomalyRateChart.update('none');
+        }
+
+        function addAlert(type, severity, srcIp, dstIp, protocol, details) {
+            alertCount++;
+            const container = document.getElementById('alertsContainer');
+
+            const alert = document.createElement('div');
+            alert.className = `alert-item severity-${severity.toLowerCase()}`;
+            alert.innerHTML = `
+                <div class="alert-header">
+                    <span class="alert-severity">${severity}</span>
+                    <span class="alert-time">${new Date().toLocaleTimeString()}</span>
+                </div>
+                <div class="alert-body">
+                    <div class="alert-info"><strong>Type:</strong> ${type}</div>
+                    <div class="alert-info"><strong>Traffic:</strong> ${srcIp} → ${dstIp}</div>
+                    <div class="alert-info"><strong>Protocol:</strong> ${protocol}</div>
+                    <div class="alert-info"><strong>Details:</strong> ${details}</div>
+                </div>
+            `;
+
+            if (container.querySelector('.no-alerts')) {
+                container.innerHTML = '';
+            }
+
+            container.insertBefore(alert, container.firstChild);
+
+            // Keep only last 10 alerts
+            while (container.children.length > 10) {
+                container.removeChild(container.lastChild);
+            }
+        }
+
+        function updateStatus(text, active) {
+            const indicator = document.getElementById('statusIndicator');
+            const statusText = indicator.querySelector('.status-text');
+            const statusDot = indicator.querySelector('.status-dot');
+
+            statusText.textContent = text;
+            statusDot.classList.toggle('active', active);
+        }
+
+        // Initialize on load
+        window.addEventListener('load', initCharts);
+    </script>
+</body>
+
+</html>
